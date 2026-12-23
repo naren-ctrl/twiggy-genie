@@ -1,0 +1,4 @@
+@import "tailwindcss";
+
+:root { color-scheme: light; }
+body { background: #fafaf8; color: #1a1a1a; }
