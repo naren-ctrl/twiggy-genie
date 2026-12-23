@@ -14,7 +14,7 @@
  * only exists in descriptionRaw, which nothing but the demo page reads.
  */
 
-import 'dotenv/config';
+import '../src/lib/load-env';
 import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';

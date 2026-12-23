@@ -58,17 +58,35 @@ function readBudgetPaise(input: unknown): number | null {
 }
 
 export async function POST(request: Request) {
+  const notes: string[] = [];
+
   let body: Record<string, unknown> = {};
+  let bodyWasReadable = true;
   try {
     const parsed = await request.json();
-    if (parsed && typeof parsed === 'object') body = parsed as Record<string, unknown>;
+    if (parsed && typeof parsed === 'object') {
+      body = parsed as Record<string, unknown>;
+    } else {
+      bodyWasReadable = false;
+    }
   } catch {
-    // An empty or unparseable body still gets a usable default profile rather
-    // than an error. A token that works is worth more to both sides than a
-    // lecture about JSON.
+    // An unreadable body still gets a usable default profile rather than an
+    // error. A token that works is worth more to both sides than a lecture
+    // about JSON, and a 400 here would fail every test that follows.
+    bodyWasReadable = false;
   }
 
-  const notes: string[] = [];
+  // But say so. Silently handing back a default profile is how someone spends
+  // twenty minutes wondering why their allergen test passed when it should
+  // have been refused. This cost me exactly that, from a shell mangling the
+  // quotes in a JSON body, and the reply gave no hint anything was wrong.
+  if (!bodyWasReadable) {
+    notes.push(
+      'The request body could not be read as JSON, so a default profile was used: '
+      + 'nonveg, no allergens, no budget. If you meant to send a profile, check the '
+      + 'Content-Type header and the JSON quoting.',
+    );
+  }
 
   const parsedDiet = parseDiet(body.diet);
   if (body.diet !== undefined && parsedDiet === null) {

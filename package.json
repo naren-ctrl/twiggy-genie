@@ -21,6 +21,7 @@
     "@ai-sdk/google": "^4.0.148",
     "@ai-sdk/react": "^4.0.214",
     "@modelcontextprotocol/sdk": "^1.32.3",
+    "@modelcontextprotocol/server": "^2.6.0",
     "@neondatabase/serverless": "^1.2.2",
     "ai": "^7.1.18",
     "drizzle-orm": "^0.45.4",
