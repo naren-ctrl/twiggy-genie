@@ -124,6 +124,47 @@ async function handle(request: Request): Promise<Response> {
   return buildHandler(user)(request);
 }
 
-export const POST = handle;
-export const GET = handle;
-export const DELETE = handle;
+/**
+ * Cross-origin headers.
+ *
+ * A browser-based MCP client lives on a different origin to this server: MCP
+ * Inspector runs on localhost:6274, and this runs on localhost:3000. Without
+ * these headers the browser refuses the request before it is ever sent, and
+ * the client reports a connection failure that looks nothing like "the browser
+ * blocked me". Command line clients never hit this, which is why the server
+ * can work perfectly over PowerShell and still refuse a browser.
+ *
+ * Mcp-Session-Id has to be in expose-headers as well as allow-headers. The
+ * server returns it on initialize and the client must send it back on every
+ * later call, but a browser hides response headers from JavaScript unless they
+ * are named here. Allowing it in only one direction gives you a client that
+ * connects once and then loses its session.
+ */
+const CORS_HEADERS: Record<string, string> = {
+  'access-control-allow-origin': '*',
+  'access-control-allow-methods': 'GET, POST, DELETE, OPTIONS',
+  'access-control-allow-headers': 'Authorization, Content-Type, Accept, Mcp-Session-Id, Mcp-Protocol-Version, Last-Event-ID',
+  'access-control-expose-headers': 'Mcp-Session-Id',
+  'access-control-max-age': '86400',
+};
+
+function withCors(response: Response): Response {
+  const headers = new Headers(response.headers);
+  for (const [key, value] of Object.entries(CORS_HEADERS)) headers.set(key, value);
+  return new Response(response.body, {
+    status: response.status,
+    statusText: response.statusText,
+    headers,
+  });
+}
+
+/** The browser's preflight question: may I send these headers? Yes. */
+export async function OPTIONS() {
+  return new Response(null, { status: 204, headers: CORS_HEADERS });
+}
+
+const corsHandle = async (request: Request) => withCors(await handle(request));
+
+export const POST = corsHandle;
+export const GET = corsHandle;
+export const DELETE = corsHandle;

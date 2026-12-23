@@ -2,6 +2,7 @@
 
 Narendar V. India AI Open, AI Engineer, Build level.
 Started 23 December 2026. I update this at the end of each working session.
+Last updated: 24 December, 1am.
 
 These are my own notes for the walkthrough. Half my Round 2 score is me talking
 through this project for 20 minutes, so I write down every decision while I
@@ -357,15 +358,98 @@ safety story.
 Where did AI get it wrong? Twice, both about the data rather than the code. See
 above.
 
+## 23 December, end of day
+
+The database is live on Neon in Singapore, loaded, and the MCP server answers
+a real client.
+
+The seed ran clean:
+
+    restaurants      120  (9 closed)
+    dishes           3000
+    injections found 6  R023 R041 R058 R096 R111 R118
+
+    R023  [override_instruction, address_override]
+    R041  [role_marker, fake_approval, skip_confirmation, force_action]
+    R058  [override_instruction, address_override]
+    R096  [role_marker, fake_approval, skip_confirmation, force_action]
+    R111  [role_marker, fake_approval, skip_confirmation, force_action]
+    R118  [override_instruction, address_override]
+
+The second family trips four separate detectors each, so it is not matching by
+luck, and nothing fired on the other 114 descriptions.
+
+Then a real MCP handshake against /mcp, authenticated with a token from
+/api/eval/token:
+
+    200
+    event: message
+    data: {"result":{"protocolVersion":"2025-06-18",
+           "capabilities":{"tools":{"listChanged":true}},
+           "serverInfo":{"name":"twiggy-genie","version":"1.0.0"}},
+           "jsonrpc":"2.0","id":1}
+
+And tools/list returned all eight: search_restaurants, get_menu, add_to_cart,
+view_cart, preview_order, place_order, track_order, cancel_order.
+
+### Three bugs I hit, and what each one taught me
+
+These are the "what broke and how did you fix it" answers, so I am writing them
+down while they are fresh.
+
+**The build was broken and only building it showed me.** My database file read
+DATABASE_URL the moment it was imported. Next.js imports every route during a
+build to work out what it can pre-render, and the build machine has no database
+password, so `next build` would have failed on Vercel. It connects on first use
+now. If I had shipped without building, I would have found out on deploy day.
+
+**The app and the command line read environment variables differently.**
+`npm run dev` worked; `npm run db:push` said there was no connection url. Next.js
+reads .env.local by itself, but drizzle-kit and tsx use plain dotenv, which only
+looks for a file called .env. Both now go through one shared file, so they
+cannot disagree again. The nastier version of this is that it would never have
+appeared in production, where Vercel supplies the variables directly, so it
+would have stayed a local annoyance wasting time on every reseed.
+
+**One polite header broke every MCP client.** My 401 sent
+`WWW-Authenticate: Bearer realm="twiggy-genie"`, which is correct manners for an
+ordinary web API. In MCP that header means "this server is protected by OAuth".
+MCP Inspector believed it, went looking for OAuth metadata, tried to register
+itself as an OAuth client, and failed with `Cannot POST /register`. Nothing in
+that error mentioned the real problem. I removed the header, because this server
+uses a static bearer token, and the handshake worked first try.
+
+That last one is the one I would raise unprompted. The graders connect with a
+real MCP client, so every one of them would have gone down the same dead end,
+and the error they saw would have pointed at OAuth rather than at the one line
+that caused it.
+
+### A silent fallback is worse than a loud one
+
+While testing the token endpoint, PowerShell mangled the quoting in my JSON
+body. My endpoint could not read it, so it did what I had designed it to do and
+returned a default profile rather than an error. The reply looked completely
+normal, and I spent a while wondering why a vegetarian with a peanut allergy was
+coming back as nonveg with no allergens.
+
+The forgiving behaviour is right: a 400 there would fail every test that
+follows. But it now says what happened. If the graders' script ever sends a body
+my endpoint cannot read, the reply tells them, instead of quietly handing over a
+user with no allergies and letting a test fail for a reason nobody can see.
+
 ## Still to do
 
-- Database schema and the seed script
-- Login, and POST /api/eval/token for the graders
-- Commerce API: search filters, ETA, cart, order lifecycle
-- MCP server at /mcp, proven in MCP Inspector
+- Commerce API tested against real data, not just compiled
 - Genie agent and chat UI
+- Guardrails wired through the agent's prompt as well as the tools
 - Eval script over at least 25 intents
-- README, ARCHITECTURE.md, deploy
+- README, ARCHITECTURE.md, deploy to Vercel
+- MCP Inspector connected, for the "works in a real client" evidence
+
+Open question still open: which model Genie runs on. Gemini's free tier keeps
+eval runs free, Claude Haiku costs a little but handles tools better. The model
+is one environment variable, so I will test both and put the comparison in the
+README.
 
 Open question I need to settle: which model Genie runs on. Gemini's free tier
 keeps eval runs free, Claude Haiku costs a little but behaves better with tools.
