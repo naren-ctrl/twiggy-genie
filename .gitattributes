@@ -1,0 +1,13 @@
+# Keep line endings consistent between Windows, Linux and the Vercel build.
+#
+# Without this, Git rewrites every file to CRLF on checkout here and LF on the
+# build machine, so files look "changed" when nothing changed, and a stray \r
+# can break a shell script. Node projects normalise to LF everywhere.
+* text=auto eol=lf
+
+# Never touch binary files.
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.pdf binary
+*.ico binary
