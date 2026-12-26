@@ -76,6 +76,15 @@ function buildHandler(user: AuthedUser) {
             // graders' client and my own chat can never disagree.
             inputSchema: tool.inputSchema as never,
             outputSchema: undefined,
+            // Without these, MCP assumes every tool is destructive, so a
+            // careful client asks permission even to run a search.
+            annotations: {
+              title: tool.name,
+              readOnlyHint: tool.annotations.readOnlyHint,
+              destructiveHint: tool.annotations.destructiveHint,
+              idempotentHint: tool.annotations.idempotentHint,
+              openWorldHint: true,
+            },
           },
           (async (args: unknown) => {
             const result = await callTool(ctx, tool.name, args);

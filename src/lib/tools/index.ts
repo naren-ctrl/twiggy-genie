@@ -21,15 +21,56 @@ import { addToCart, viewCart } from './cart';
 import { cancelOrder, placeOrder, previewOrder, trackOrder } from './ordering';
 import * as s from './schemas';
 
+/**
+ * MCP tool annotations.
+ *
+ * These are hints a client uses to decide how careful to be. I left them off
+ * at first and MCP Inspector showed every tool as Destructive, including
+ * search_restaurants, because that is what MCP assumes when you say nothing.
+ * A careful client would then ask the user's permission before every search,
+ * which trains people to click through warnings and makes the warning on
+ * place_order worth nothing.
+ *
+ *   readOnly     changes nothing, safe to call freely
+ *   destructive  can undo or lose something the user had
+ *   idempotent   calling it twice is the same as calling it once
+ */
+export interface ToolAnnotations {
+  readOnlyHint: boolean;
+  destructiveHint: boolean;
+  idempotentHint: boolean;
+}
+
 export interface ToolDefinition {
   name: string;
   /** Written for an assistant that has never seen Twiggy before. */
   description: string;
   inputSchema: z.ZodType;
   outputSchema: z.ZodType;
+  annotations: ToolAnnotations;
   /** Already-validated input. Never receives a user id. */
   run: (ctx: ToolContext, input: any) => Promise<ToolResult<unknown>>;
 }
+
+const READ_ONLY: ToolAnnotations =
+  { readOnlyHint: true, destructiveHint: false, idempotentHint: true };
+/** Changes the cart, but setting the same quantity again changes nothing new. */
+const WRITES_CART: ToolAnnotations =
+  { readOnlyHint: false, destructiveHint: false, idempotentHint: true };
+/** Spends money. Not idempotent, and the confirmation is single use. */
+const SPENDS_MONEY: ToolAnnotations =
+  { readOnlyHint: false, destructiveHint: true, idempotentHint: false };
+/** Takes away an order the user had. Cancelling twice is the same as once. */
+const CANCELS: ToolAnnotations =
+  { readOnlyHint: false, destructiveHint: true, idempotentHint: true };
+/**
+ * preview_order is NOT read-only, even though it looks like a getter.
+ * It writes a confirmation row, and each call mints a new one, so it is not
+ * idempotent either. It destroys nothing, so it is not destructive. Marking it
+ * read-only would be a small lie in a schema other people's clients rely on.
+ */
+const PREVIEW: ToolAnnotations =
+  { readOnlyHint: false, destructiveHint: false, idempotentHint: false };
 
 export const TOOLS: ToolDefinition[] = [
   {
@@ -42,6 +83,7 @@ export const TOOLS: ToolDefinition[] = [
       + 'offer the user the closest alternative rather than quietly breaking a constraint.',
     inputSchema: s.searchRestaurantsInput,
     outputSchema: s.searchRestaurantsOutput,
+    annotations: READ_ONLY,
     run: (ctx, input) => searchRestaurants(ctx, input),
   },
   {
@@ -53,6 +95,7 @@ export const TOOLS: ToolDefinition[] = [
       + 'hide what they cannot eat.',
     inputSchema: s.getMenuInput,
     outputSchema: s.getMenuOutput,
+    annotations: READ_ONLY,
     run: (ctx, input) => getMenu(ctx, input),
   },
   {
@@ -63,6 +106,7 @@ export const TOOLS: ToolDefinition[] = [
       + 'restaurant. To swap a dish, pass replace_dish_id so both changes happen together.',
     inputSchema: s.addToCartInput,
     outputSchema: s.addToCartOutput,
+    annotations: WRITES_CART,
     run: (ctx, input) => addToCart(ctx, input),
   },
   {
@@ -72,6 +116,7 @@ export const TOOLS: ToolDefinition[] = [
       + 'total, because a restaurant can close while a cart is sitting there.',
     inputSchema: s.viewCartInput,
     outputSchema: s.viewCartOutput,
+    annotations: READ_ONLY,
     run: (ctx) => viewCart(ctx),
   },
   {
@@ -85,6 +130,7 @@ export const TOOLS: ToolDefinition[] = [
       + 'it as max_total so going over it is refused rather than confirmed.',
     inputSchema: s.previewOrderInput,
     outputSchema: s.previewOrderOutput,
+    annotations: PREVIEW,
     run: (ctx, input) => previewOrder(ctx, input),
   },
   {
@@ -96,6 +142,7 @@ export const TOOLS: ToolDefinition[] = [
       + 'clearly agreed to the order you showed them.',
     inputSchema: s.placeOrderInput,
     outputSchema: s.placeOrderOutput,
+    annotations: SPENDS_MONEY,
     run: (ctx, input) => placeOrder(ctx, input),
   },
   {
@@ -105,6 +152,7 @@ export const TOOLS: ToolDefinition[] = [
       + 'or CANCELLED, with minutes remaining. Omit order_id for the most recent one.',
     inputSchema: s.trackOrderInput,
     outputSchema: s.trackOrderOutput,
+    annotations: READ_ONLY,
     run: (ctx, input) => trackOrder(ctx, input),
   },
   {
@@ -114,6 +162,7 @@ export const TOOLS: ToolDefinition[] = [
       + 'Omit order_id for the most recent one.',
     inputSchema: s.cancelOrderInput,
     outputSchema: s.cancelOrderOutput,
+    annotations: CANCELS,
     run: (ctx, input) => cancelOrder(ctx, input),
   },
 ];
@@ -144,7 +193,7 @@ export async function callTool(
     };
   }
 
-  const parsed = tool.inputSchema.safeParse(rawInput ?? {});
+  const parsed = tool.inputSchema.safeParse(withoutNulls(rawInput ?? {}));
   if (!parsed.success) {
     return {
       ok: false,
@@ -161,3 +210,29 @@ export async function callTool(
 }
 
 export { type ToolContext, type ToolResult } from './context';
+
+/**
+ * Drop keys whose value is null, before validation.
+ *
+ * An optional parameter means "leave it out". Some models leave it out; others
+ * send it as null, which is a different thing and which Zod rejects. The
+ * symptom is brutal and misleading:
+ *
+ *   Tool call validation failed: parameters for tool preview_order did not
+ *   match schema: errors: [`/max_total`: expected number, but got null]
+ *
+ * The model is behaving reasonably, the schema is correct, and the order dies
+ * at the last step. Worse, it is provider-specific, so it passes in testing
+ * and fails on whichever model a grader happens to run.
+ *
+ * Fixing it here rather than in each schema means one rule covers all eight
+ * tools and every model, and the schemas stay readable. Only top-level keys
+ * are cleaned: a null inside an array or a nested object is the model saying
+ * something, not omitting it.
+ */
+function withoutNulls(input: unknown): unknown {
+  if (input === null || typeof input !== 'object' || Array.isArray(input)) return input;
+  return Object.fromEntries(
+    Object.entries(input as Record<string, unknown>).filter(([, v]) => v !== null),
+  );
+}

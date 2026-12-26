@@ -1,4 +1,151 @@
 @import "tailwindcss";
 
+/*
+  Twiggy Genie: design tokens.
+
+  WHERE THE PALETTE COMES FROM
+  Indian packaged food carries a mandatory mark: a green square with a green
+  dot inside means vegetarian, a brown-red one means it is not. Every person
+  who buys food in India reads that mark without thinking about it.
+
+  This app's whole purpose is deciding what a particular person may safely
+  eat, so the palette is built from that mark rather than from the orange that
+  every delivery app uses. Green is the primary colour and means "you can have
+  this". The brown-red means "you cannot". Those two meanings then carry all
+  the way through: the same green confirms a tool call succeeded, and the same
+  brown-red marks a refusal in the trace.
+
+  The ink is a very dark green rather than a grey-black, so that black text
+  sits in the same family as the greens instead of beside them.
+*/
+
+@theme {
+  --color-ink: #15201a;
+  --color-ink-2: #4a5a50;
+  --color-ink-3: #808d85;
+  --color-paper: #faf9f4;
+  --color-card: #ffffff;
+  --color-rule: #e3e1d7;
+  --color-veg: #0e7a3c;
+  --color-veg-soft: #e8f3ec;
+  --color-alert: #a32a17;
+  --color-alert-soft: #fbeeea;
+  /* The alert colour at roughly a quarter strength, mixed by hand rather than
+     left to an opacity modifier, so the border is the same on any backdrop. */
+  --color-alert-line: #eccabf;
+  --color-docket: #fdfcf7;
+
+  /*
+    A dark surface for the header and the sign-in panel.
+    Two earlier passes kept every page cream and white, which reads as
+    restraint from one side of the desk and as unfinished from the other. A
+    committed dark green-black gives the product a spine, and it stays out of
+    the way of the two colours that carry meaning: green for safe, red for
+    blocked. Those must never compete with branding.
+  */
+  --color-night: #122019;
+  --color-night-2: #1d322a;
+  --color-night-3: #8fa89b;
+
+  /*
+    Saffron, used only on the dark surface and only for money.
+    It is the warmth that a page about Indian food was missing, and keeping it
+    off the light surfaces means it can never be mistaken for a warning.
+  */
+  --color-saffron: #e0a040;
+
+  /*
+    System faces, chosen rather than defaulted to. A downloaded display face
+    would mean a build that fails if a font CDN is unreachable, and this has to
+    stay up unattended until the end of January. Segoe UI on Windows and SF on
+    Mac are both well drawn; the personality here comes from scale, weight and
+    spacing instead.
+  */
+  --font-sans: "Segoe UI Variable Display", "Segoe UI", -apple-system,
+    BlinkMacSystemFont, "Inter", system-ui, sans-serif;
+  --font-mono: "Cascadia Code", "SF Mono", "Consolas", "Roboto Mono", monospace;
+}
+
 :root { color-scheme: light; }
-body { background: #fafaf8; color: #1a1a1a; }
+
+html, body {
+  background: var(--color-paper);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Headings run tight and dark; body stays comfortable. */
+h1, h2, h3 { letter-spacing: -0.021em; }
+
+/*
+  The docket's torn top edge. One flourish, used once, on the thing the design
+  is built around. A repeating gradient cuts the zigzag; no image needed.
+*/
+.docket-tear {
+  height: 9px;
+  background:
+    repeating-linear-gradient(
+      135deg,
+      var(--color-card) 0 8px,
+      transparent 8px 9px
+    ),
+    repeating-linear-gradient(
+      -135deg,
+      var(--color-card) 0 8px,
+      transparent 8px 9px
+    );
+  background-size: 16px 9px;
+  /* White teeth on a cream page is about two percent of contrast, which reads
+     as a flat edge. The shadow follows the gradient's alpha, so each tooth
+     gets its own outline and the tear becomes visible without a new colour. */
+  filter: drop-shadow(0 -0.5px 0 var(--color-rule));
+}
+
+/* Dot leaders between a dish name and its price, the way a menu sets them. */
+.leader {
+  flex: 1;
+  margin: 0 0.5rem;
+  border-bottom: 1px dotted var(--color-rule);
+  transform: translateY(-0.28em);
+}
+
+/* Someone who has asked for less movement gets less movement. */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Focus you can actually see, on the one accent that means "safe". */
+:focus-visible {
+  outline: 2px solid var(--color-veg);
+  outline-offset: 2px;
+  border-radius: 3px;
+}
+
+/* A quiet pulse while Genie is working. Motion that reports a state, not decoration. */
+@keyframes breathe { 0%, 100% { opacity: 0.35; } 50% { opacity: 1; } }
+.breathe { animation: breathe 1.4s ease-in-out infinite; }
+
+/*
+  Each step of the trace arrives on its own, a second or two apart. Without
+  motion they simply appear, and a list that grows by teleporting reads as a
+  page redrawing rather than as work happening. A short rise is enough to say
+  "this is new" without becoming a performance.
+*/
+@keyframes step-in {
+  from { opacity: 0; transform: translateY(4px); }
+  to   { opacity: 1; transform: none; }
+}
+
+.step-in {
+  animation: step-in 220ms ease-out both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .step-in { animation: none; }
+  .breathe { animation: none; }
+}

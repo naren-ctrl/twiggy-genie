@@ -85,6 +85,9 @@ export const searchRestaurantsInput = z.object({
   max_price: z.number().positive().optional()
     .describe('Rupees. Only keeps restaurants with an eligible dish at or under this.'),
   min_rating: z.number().min(0).max(5).optional(),
+  style: z.enum(['light', 'hearty']).optional()
+    .describe('Use for "something light", "nothing heavy", "healthy" (light) or '
+      + '"filling", "proper meal" (hearty). Judged per dish, not by price.'),
   max_eta_minutes: z.number().int().positive().optional()
     .describe('Only restaurants that can deliver something within this many minutes.'),
   open_only: z.boolean().default(true)
@@ -108,6 +111,8 @@ export const getMenuInput = z.object({
   max_price: z.number().positive().optional().describe('Rupees.'),
   max_spice_level: z.number().int().min(1).max(5).optional(),
   min_spice_level: z.number().int().min(1).max(5).optional(),
+  style: z.enum(['light', 'hearty']).optional()
+    .describe('Same meaning as in search_restaurants. Hides desserts either way.'),
 });
 
 export const getMenuOutput = z.object({

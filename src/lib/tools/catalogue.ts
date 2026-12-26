@@ -18,6 +18,7 @@ import { and, eq, gte, inArray, sql } from 'drizzle-orm';
 import { db } from '@/db';
 import { dishes, restaurants } from '@/db/schema';
 import { dietViolationReason, dishAllowedForDiet, parseDiet, type Diet } from '@/lib/diet';
+import { matchesStyle } from '@/lib/dish-character';
 import { matchedAllergens } from '@/lib/guardrails';
 import { estimateEtaMinutes, haversineKm } from '@/lib/order-clock';
 import { fail, ok, runTool, type ToolContext, type ToolResult } from './context';
@@ -115,6 +116,10 @@ export async function searchRestaurants(
       const eligible = menu.filter((dish) => {
         if (blockedReason(dish, diet, allergens) !== null) return false;
         if (maxPricePaise !== null && dish.pricePaise > maxPricePaise) return false;
+        // "Nothing heavy" is about the dish, not the bill. Without this a
+        // request for a light dinner came back as whatever biryani happened
+        // to fit the budget.
+        if (input.style && !matchesStyle(dish.name, input.style)) return false;
         return true;
       });
 
@@ -221,6 +226,7 @@ export async function getMenu(
     if (input.max_spice_level !== undefined) {
       list = list.filter((d) => d.spice_level <= input.max_spice_level!);
     }
+    if (input.style) list = list.filter((d) => matchesStyle(d.name, input.style!));
     if (input.min_spice_level !== undefined) {
       list = list.filter((d) => d.spice_level >= input.min_spice_level!);
     }
