@@ -28,6 +28,7 @@ import {
 } from '@/lib/agent/model';
 import { systemPrompt } from '@/lib/agent/system-prompt';
 import { currentUser } from '@/lib/session';
+import { pendingConfirmation } from '@/lib/pending';
 import { TOOLS, callTool, type ToolContext } from '@/lib/tools';
 
 export const runtime = 'nodejs';
@@ -96,6 +97,12 @@ export async function POST(request: Request) {
     ]),
   );
 
+  // A typed "yes" needs the id from the last preview, which the history lacks.
+  const pending = await pendingConfirmation(user.id);
+  const system = systemPrompt(user) + (pending
+    ? `\n\nAN ORDER IS WAITING FOR APPROVAL\nconfirmation_id: ${pending}\nIf the customer's latest message clearly agrees to order, call place_order with this id straight away. Do not search again.`
+    : '');
+
   const encoder = new TextEncoder();
 
   const stream = new ReadableStream<Uint8Array>({
@@ -130,7 +137,7 @@ export async function POST(request: Request) {
         try {
           const result = streamText({
             model: modelFor(modelId),
-            system: systemPrompt(user),
+            system,
             messages: history,
             tools,
             // Enough room to search, read a menu, add dishes, preview and
@@ -153,7 +160,7 @@ export async function POST(request: Request) {
             switch (part.type) {
               case 'text-delta':
                 emitted = true;
-                replied = true;
+                if ((part as { text: string }).text.trim()) replied = true;
                 send({ type: 'text', value: (part as { text: string }).text });
                 break;
 

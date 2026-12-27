@@ -112,6 +112,36 @@ export function GenieChat({ profile, suggestions, model }: {
     await refreshCart();
   }
 
+  async function placePending() {
+    if (busy) return;
+    setBusy(true);
+    let result: Record<string, any> | null = null;
+    let ok = false;
+    try {
+      const response = await fetch('/api/order', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ action: 'place' }),
+      });
+      ok = response.ok;
+      result = await response.json();
+    } catch {
+      result = { message: 'The connection dropped. Check your order before trying again.' };
+    }
+    setTurns((all) => [
+      ...all,
+      { role: 'user', content: 'Yes, place the order' },
+      {
+        role: 'assistant',
+        content: ok
+          ? 'Your order is placed. You can follow it on the right.'
+          : result?.message ?? 'That total is no longer waiting. Ask me to work it out again.',
+      },
+    ]);
+    await Promise.all([refreshCart(), refreshOrder()]);
+    setBusy(false);
+  }
+
   function patchLast(update: (turn: Turn) => Turn) {
     setTurns((all) => {
       if (all.length === 0) return all;
@@ -320,7 +350,7 @@ export function GenieChat({ profile, suggestions, model }: {
                     {awaitingConfirmation(turn, busy, index === turns.length - 1) && (
                       <div className="flex flex-wrap gap-2 pt-1">
                         <button
-                          onClick={() => void send('Yes, place the order')}
+                          onClick={() => void placePending()}
                           className="rounded-lg bg-veg px-4 py-2.5 text-[14px] font-medium text-white transition-colors hover:bg-[#0b6632]"
                         >
                           Yes, place the order
