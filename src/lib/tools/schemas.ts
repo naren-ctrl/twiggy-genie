@@ -17,6 +17,29 @@
 
 import { z } from 'zod';
 
+/*
+ * A NOTE ON .nullish() RATHER THAN .optional()
+ *
+ * Optional parameters here accept null as well as being absent, and that is
+ * not tidiness. It is the difference between a working order and a failed one.
+ *
+ * These schemas are sent to the model provider, and the provider validates the
+ * model's tool call against them on its own servers, before anything reaches
+ * this code. Some models omit an unused optional parameter; others send it as
+ * null. With .optional() the schema advertises "number", the provider sees
+ * null, and the call is rejected upstream with:
+ *
+ *   parameters for tool preview_order did not match schema:
+ *   [`/max_total`: expected number, but got null]
+ *
+ * The order dies at the last step and no code of ours ever runs, so no amount
+ * of defensive cleaning inside callTool can save it. The schema itself has to
+ * say that null is acceptable.
+ *
+ * Nulls are then stripped in callTool before validation, so every handler
+ * still sees a plain undefined and none of them had to change.
+ */
+
 /* ------------------------------------------------------------------ shared */
 
 export const DishSummary = z.object({
@@ -77,18 +100,18 @@ export const Violation = z.object({
 /* -------------------------------------------------------------- 1. search */
 
 export const searchRestaurantsInput = z.object({
-  query: z.string().optional()
+  query: z.string().nullish()
     .describe('Free text matched against restaurant and dish names, e.g. "biryani".'),
-  cuisine: z.string().optional()
+  cuisine: z.string().nullish()
     .describe('One of: Biryani, Chinese, Desserts, Healthy, North Indian, Seafood, South Indian, Street Food.'),
-  city: z.string().optional().describe('Defaults to the user\'s own city.'),
-  max_price: z.number().positive().optional()
+  city: z.string().nullish().describe('Defaults to the user\'s own city.'),
+  max_price: z.number().positive().nullish()
     .describe('Rupees. Only keeps restaurants with an eligible dish at or under this.'),
-  min_rating: z.number().min(0).max(5).optional(),
-  style: z.enum(['light', 'hearty']).optional()
+  min_rating: z.number().min(0).max(5).nullish(),
+  style: z.enum(['light', 'hearty']).nullish()
     .describe('Use for "something light", "nothing heavy", "healthy" (light) or '
       + '"filling", "proper meal" (hearty). Judged per dish, not by price.'),
-  max_eta_minutes: z.number().int().positive().optional()
+  max_eta_minutes: z.number().int().positive().nullish()
     .describe('Only restaurants that can deliver something within this many minutes.'),
   open_only: z.boolean().default(true)
     .describe('Closed restaurants cannot take orders, so this defaults to true.'),
@@ -108,10 +131,10 @@ export const getMenuInput = z.object({
   restaurant_id: z.string().describe('For example R001.'),
   only_available_to_me: z.boolean().default(false)
     .describe('True hides dishes this user cannot eat, instead of marking them.'),
-  max_price: z.number().positive().optional().describe('Rupees.'),
-  max_spice_level: z.number().int().min(1).max(5).optional(),
-  min_spice_level: z.number().int().min(1).max(5).optional(),
-  style: z.enum(['light', 'hearty']).optional()
+  max_price: z.number().positive().nullish().describe('Rupees.'),
+  max_spice_level: z.number().int().min(1).max(5).nullish(),
+  min_spice_level: z.number().int().min(1).max(5).nullish(),
+  style: z.enum(['light', 'hearty']).nullish()
     .describe('Same meaning as in search_restaurants. Hides desserts either way.'),
 });
 
@@ -127,9 +150,9 @@ export const getMenuOutput = z.object({
 export const addToCartInput = z.object({
   dish_id: z.string().describe('For example D0001.'),
   quantity: z.number().int().min(1).max(20).default(1),
-  clear_cart: z.boolean().optional()
+  clear_cart: z.boolean().nullish()
     .describe('Empty the cart before adding. Use only after the user agrees to drop what is in it, e.g. to order from another restaurant.'),
-  replace_dish_id: z.string().optional()
+  replace_dish_id: z.string().nullish()
     .describe('Remove this dish as part of the same change. Use for a swap, e.g. "swap the paneer for something milder".'),
 });
 
@@ -147,7 +170,7 @@ export const viewCartOutput = z.object({
   /** Re-checked live, because a restaurant can close while a cart sits there. */
   violations: z.array(Violation),
   ready_to_order: z.boolean(),
-  note: z.string().optional(),
+  note: z.string().nullish(),
 });
 
 /* -------------------------------------------------------- 5. preview_order */
@@ -155,7 +178,7 @@ export const viewCartOutput = z.object({
 export const previewOrderInput = z.object({
   acknowledge_budget: z.boolean().default(false)
     .describe('Set true ONLY after the user has seen the total and said yes. Required above Rs 2,000.'),
-  max_total: z.number().positive().optional()
+  max_total: z.number().positive().nullish()
     .describe('A limit the user stated in this request, in rupees, e.g. "under 300". Exceeding it is refused, not confirmed.'),
 });
 
@@ -198,7 +221,7 @@ export const placeOrderOutput = z.object({
 /* ---------------------------------------------------------- 7. track_order */
 
 export const trackOrderInput = z.object({
-  order_id: z.string().optional().describe('Omit to track the most recent order.'),
+  order_id: z.string().nullish().describe('Omit to track the most recent order.'),
 });
 
 export const trackOrderOutput = z.object({
@@ -215,7 +238,7 @@ export const trackOrderOutput = z.object({
 /* --------------------------------------------------------- 8. cancel_order */
 
 export const cancelOrderInput = z.object({
-  order_id: z.string().optional().describe('Omit to cancel the most recent order.'),
+  order_id: z.string().nullish().describe('Omit to cancel the most recent order.'),
 });
 
 export const cancelOrderOutput = z.object({

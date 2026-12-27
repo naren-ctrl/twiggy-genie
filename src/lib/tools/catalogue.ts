@@ -75,7 +75,10 @@ export async function searchRestaurants(
 
     const conditions = [sql`lower(${restaurants.city}) = lower(${city})`];
     if (input.cuisine) conditions.push(sql`lower(${restaurants.cuisine}) = lower(${input.cuisine})`);
-    if (input.min_rating !== undefined) conditions.push(gte(restaurants.rating, input.min_rating));
+    // == null catches both null and undefined. The schema now accepts null
+    // because some models send it for an unused optional, and callTool strips
+    // it before validation, but the type still carries it.
+    if (input.min_rating != null) conditions.push(gte(restaurants.rating, input.min_rating));
     if (input.open_only) conditions.push(eq(restaurants.isOpen, true));
 
     const candidates = await db.select().from(restaurants).where(and(...conditions));

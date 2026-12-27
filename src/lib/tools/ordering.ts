@@ -290,7 +290,7 @@ export async function trackOrder(
   input: TrackOrderInput,
 ): Promise<ToolResult<unknown>> {
   return runTool(ctx, 'track_order', async () => {
-    const order = await latestOrder(ctx, input.order_id);
+    const order = await latestOrder(ctx, input.order_id ?? undefined);
     if (!order) {
       return fail('ORDER_NOT_FOUND', input.order_id
         ? `No order with id ${input.order_id} on your account.`
@@ -324,7 +324,7 @@ export async function cancelOrder(
   input: CancelOrderInput,
 ): Promise<ToolResult<unknown>> {
   return runTool(ctx, 'cancel_order', async () => {
-    const order = await latestOrder(ctx, input.order_id);
+    const order = await latestOrder(ctx, input.order_id ?? undefined);
     if (!order) {
       return fail('ORDER_NOT_FOUND', input.order_id
         ? `No order with id ${input.order_id} on your account.`

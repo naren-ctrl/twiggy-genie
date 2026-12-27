@@ -186,6 +186,22 @@ Notes: gpt-oss-120b was used for the first runs and gpt-oss-20b for later ones, 
 - Suggestions that follow the time of day.
 - "Your usual": reorder your last order in one tap, with the same safety checks.
 
+## Fixed after the eval run
+
+Two of the nine errored intents (22 and 26) failed with
+`max_total: expected number, but got null`. An optional parameter means
+"leave it out"; some models leave it out and others send it as null.
+
+The schemas now accept null on every optional parameter, and `callTool`
+strips nulls before validation so no handler changed. The fix had to go in
+the schema rather than in the handler: the provider validates the model's
+tool call against the published JSON Schema on its own servers, so the call
+was rejected before it reached this app at all.
+
+Locked by `src/lib/__tests__/tool-args.test.ts`, which replays the exact
+arguments from both failures. The eval numbers below were measured before
+this fix and have not been re-run.
+
 ## What does not work yet
 
 - The free Groq limit is small, so the chat can stop for a minute or a day.
