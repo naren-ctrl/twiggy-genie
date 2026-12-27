@@ -261,7 +261,7 @@ export const toolCalls = pgTable(
     errorCode: text('error_code'),
     durationMs: integer('duration_ms').notNull(),
     /** "mcp" when a real MCP client called it, "genie" from our own chat. */
-    surface: text('surface').$type<'mcp' | 'genie'>().notNull(),
+    surface: text('surface').$type<'mcp' | 'genie' | 'api'>().notNull(),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index('tool_calls_user_idx').on(t.userId), index('tool_calls_tool_idx').on(t.tool)],

@@ -3,7 +3,7 @@
 Food ordering that any AI assistant can drive, over MCP, without ever being
 trusted to be careful.
 
-The safety rules live in the server. The model cannot see a dish it is not
+The safety rules live in the server. The model cannot add a dish it is not
 allowed to order, cannot place an order it has not previewed, and cannot be
 talked out of either by anything written in a restaurant description.
 
@@ -54,6 +54,56 @@ the same eight tools through the same guardrail layer.
 
 ---
 
+## Test login
+
+Web app: https://twiggy-genie-two-flame.vercel.app
+
+Email: `demo@twiggy.test`
+Password: `password`
+
+This is a throwaway demo account. You can also sign up with any email.
+
+---
+
+## Feature status
+
+| Item | Status |
+|---|---|
+| M1 Sign up, log in, profile (address, diet, allergens, budget) | Done |
+| M2 Commerce API: filters, ETA, menus, carts, order lifecycle, closed kitchens | Done |
+| M3 MCP server: 8 tools, input and output schemas, per-user token | Done |
+| M4 Genie agent: multi-turn edits, one question, preview then "yes" | Done, depends partly on the model |
+| M5 Guardrails in code | Done, one gap listed below |
+| M6 Evals | Done, 31 of 40 intents completed |
+| G1 Streaming with tool trace | Done |
+| G2 "Your usual" from past orders | Done |
+| G3 Order tracking pushed into chat | Not done, the page polls |
+| Bonus: voice in and out, Hinglish, time-of-day suggestions | Done |
+| Bonus: group orders, weather suggestions | Not done |
+
+---
+
+## Commerce API
+
+Search and menu are filtered for the signed-in user. Send the same bearer
+token as `/mcp`, or use the web session.
+
+| Route | Does |
+|---|---|
+| `GET /api/restaurants` | Search: `q`, `cuisine`, `city`, `veg`, `max_price`, `min_rating`, `max_eta`, `style`, `limit` |
+| `GET /api/restaurants/:id/menu` | Menu: `veg`, `max_price`, `min_spice`, `max_spice`, `style`, `available` |
+| `GET`, `DELETE /api/cart` | View or empty the cart (web session) |
+| `GET`, `POST /api/order` | Track, place after "Yes", or cancel (web session) |
+
+```bash
+curl "https://twiggy-genie-two-flame.vercel.app/api/restaurants?veg=true&max_eta=45" \
+  -H "authorization: Bearer $TOKEN"
+```
+
+Adding items goes through the `add_to_cart` tool.
+
+---
+
 ## The eight tools
 
 | Tool | Does | Annotation |
@@ -75,7 +125,10 @@ wrong.
 
 ## How a refusal happens
 
-Every tool call goes through one gate in `src/lib/guardrails.ts`. There are
+Every cart and order step goes through one gate, `checkCart` in
+`src/lib/guardrails.ts`: `add_to_cart`, `view_cart`, `preview_order` and
+`place_order` all call it. Search and menu results are marked with the same
+allergen and diet rules. There are
 two severities and the difference matters.
 
 **Blocked** stops the call: an allergen the user listed, a dish outside their
@@ -130,7 +183,7 @@ injections.
 Other scripts:
 
 ```bash
-npm test                 # 33 unit tests
+npm test                 # unit tests
 npm run check:dataset    # guardrails against the real 3000 dishes
 npm run eval             # the 40 intents end to end
 npm run typecheck
@@ -201,6 +254,34 @@ was rejected before it reached this app at all.
 Locked by `src/lib/__tests__/tool-args.test.ts`, which replays the exact
 arguments from both failures. The eval numbers below were measured before
 this fix and have not been re-run.
+
+## AI usage log
+
+**Tools.** Claude (Anthropic) for planning, most of the code, tests,
+debugging and documents. Inside the product, Genie runs on Groq
+(gpt-oss models).
+
+**What I did.** Chose the stack and services (Next.js, Neon, Vercel, Groq),
+set up the accounts, ran every command, deployed, tested the live app by hand
+and sent back logs, screenshots and screen recordings of what was wrong.
+
+**How the AI's work was checked.** Type check, unit tests, production build,
+`test-live.mjs` against the deployed URL, and the eval run against the live
+site, scored from database rows.
+
+**Where the AI was wrong and it had to be fixed.**
+
+- The first model id suggested had been retired, so every chat call failed.
+- The Gemini free tier turned out to allow very few requests, so I moved to Groq.
+- Optional tool arguments rejected `null`, so two eval orders failed.
+- "A light dinner" returned heavy food, which led to the `style` filter.
+- Early screens looked like a template and were redesigned more than once.
+- The docs claimed a veg filter that did not exist. A final check found it.
+
+**Where no AI is used.** Allergen, diet, budget and confirmation checks, order
+status and the injection cleaner are plain TypeScript. No model decides them.
+
+---
 
 ## What does not work yet
 

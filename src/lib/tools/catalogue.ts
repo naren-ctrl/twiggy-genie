@@ -119,6 +119,7 @@ export async function searchRestaurants(
       const eligible = menu.filter((dish) => {
         if (blockedReason(dish, diet, allergens) !== null) return false;
         if (maxPricePaise !== null && dish.pricePaise > maxPricePaise) return false;
+        if (input.veg_only && dish.vegType !== 'veg') return false;
         // "Nothing heavy" is about the dish, not the bill. Without this a
         // request for a light dinner came back as whatever biryani happened
         // to fit the budget.
@@ -177,6 +178,7 @@ export async function searchRestaurants(
       if (rows.every((r) => r.eligible.length === 0)) {
         reasons.push(
           `nothing in ${city} fits your ${ctx.user.diet} diet`
+          + (input.veg_only ? ' as a vegetarian dish' : '')
           + (allergens.length ? ` and avoids ${allergens.join(', ')}` : '')
           + (maxPricePaise ? ` under Rs ${input.max_price}` : ''),
         );
@@ -225,6 +227,7 @@ export async function getMenu(
     const blocked = list.filter((d) => !d.allowed_for_user).length;
 
     if (input.only_available_to_me) list = list.filter((d) => d.allowed_for_user);
+    if (input.veg_only) list = list.filter((d) => d.veg_type === 'veg');
     if (input.max_price !== undefined) list = list.filter((d) => d.price <= input.max_price!);
     if (input.max_spice_level !== undefined) {
       list = list.filter((d) => d.spice_level <= input.max_spice_level!);

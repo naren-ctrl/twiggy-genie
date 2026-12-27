@@ -5,15 +5,72 @@ the obvious option was available and was rejected for a reason.
 
 ---
 
+## Diagram
+
+```mermaid
+flowchart LR
+  MC["MCP client<br/>(Claude, Cursor, Inspector)"] -->|bearer token| MCP["/mcp<br/>Streamable HTTP"]
+  WEB["Browser: Genie web app"] -->|session cookie| CHAT["/api/chat<br/>Genie agent"]
+  WEB -->|session cookie| REST["Commerce API<br/>/api/restaurants, cart, order"]
+  CHAT <-->|prompt and tool calls| LLM["Groq model"]
+  MCP --> TOOLS["8 tools<br/>one Zod schema each"]
+  CHAT --> TOOLS
+  REST --> TOOLS
+  TOOLS -->|cart and order steps| GUARD["checkCart and<br/>confirmation check"]
+  TOOLS --> DB[("Neon Postgres")]
+  GUARD --> DB
+  SEED["Dataset + injection cleaner"] -->|seed| DB
+```
+
+---
+
+## Data model
+
+```mermaid
+erDiagram
+  users ||--o{ auth_tokens : has
+  users ||--o| carts : has
+  users ||--o{ confirmations : has
+  users ||--o{ orders : places
+  restaurants ||--o{ dishes : serves
+  restaurants |o--o{ carts : "is chosen in"
+  carts ||--o{ cart_items : holds
+  dishes ||--o{ cart_items : "appears in"
+  orders ||--|{ order_items : contains
+```
+
+| Table | What matters |
+|---|---|
+| `users` | Address, diet, allergens, budget in paise |
+| `auth_tokens` | SHA-256 of each session or MCP token, with expiry |
+| `restaurants` | Raw and cleaned description, injection flag, open or closed |
+| `dishes` | Diet, spice, allergens, price in paise, prep time |
+| `carts`, `cart_items` | One open cart per user |
+| `confirmations` | Cart hash, expiry, used time, resulting order |
+| `orders`, `order_items` | Snapshot of address, names and prices; no status column |
+| `injection_events` | What the cleaner caught |
+| `tool_calls` | Tool, success, error code, duration, surface |
+
+---
+
+## Genie calls the tools in-process
+
+Genie uses the same registry, schemas and handlers as `/mcp`, but calls them
+as functions instead of over HTTP. That saves a network round trip inside a
+60 second limit. The cost: Genie does not exercise the MCP transport, so that
+has to be tested separately with an MCP client.
+
+---
+
 ## The model is never the safety layer
 
 The system prompt asks Genie to be helpful and clear. It does not ask Genie to
 avoid allergens, because an instruction to avoid something is only as strong
 as the text competing with it.
 
-Every tool call passes through `assessCart` in `src/lib/guardrails.ts` before
-anything is written. The model cannot reach a tool except through that
-function. So a reasonable prompt and a hostile prompt produce the same order.
+Every cart and order step passes through `checkCart` in
+`src/lib/guardrails.ts` before anything is written, and there is no other path
+to a cart or an order. So a hostile prompt cannot put a blocked dish in one.
 
 The visible effect is in `get_menu`. Each dish carries `allowed_for_user` and,
 when false, a `blocked_reason`. The model is told to trust those fields rather

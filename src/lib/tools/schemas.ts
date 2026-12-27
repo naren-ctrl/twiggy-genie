@@ -111,6 +111,8 @@ export const searchRestaurantsInput = z.object({
   style: z.enum(['light', 'hearty']).nullish()
     .describe('Use for "something light", "nothing heavy", "healthy" (light) or '
       + '"filling", "proper meal" (hearty). Judged per dish, not by price.'),
+  veg_only: z.boolean().nullish()
+    .describe('True keeps only vegetarian dishes (no egg, no meat) for this request, even if the user can eat more.'),
   max_eta_minutes: z.number().int().positive().nullish()
     .describe('Only restaurants that can deliver something within this many minutes.'),
   open_only: z.boolean().default(true)
@@ -132,6 +134,8 @@ export const getMenuInput = z.object({
   only_available_to_me: z.boolean().default(false)
     .describe('True hides dishes this user cannot eat, instead of marking them.'),
   max_price: z.number().positive().nullish().describe('Rupees.'),
+  veg_only: z.boolean().nullish()
+    .describe('True keeps only vegetarian dishes (no egg, no meat) for this request, even if the user can eat more.'),
   max_spice_level: z.number().int().min(1).max(5).nullish(),
   min_spice_level: z.number().int().min(1).max(5).nullish(),
   style: z.enum(['light', 'hearty']).nullish()

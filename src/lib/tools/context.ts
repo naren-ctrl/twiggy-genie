@@ -24,7 +24,7 @@ import { db } from '@/db';
 import { toolCalls } from '@/db/schema';
 import type { AuthedUser } from '@/lib/auth';
 
-export type Surface = 'mcp' | 'genie';
+export type Surface = 'mcp' | 'genie' | 'api';
 
 export interface ToolContext {
   user: AuthedUser;

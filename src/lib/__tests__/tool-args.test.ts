@@ -110,3 +110,12 @@ describe('the schema the provider validates against', () => {
     expect(addToCartInput.safeParse({}).success).toBe(false);
   });
 });
+
+describe('veg filter', () => {
+  it('search and menu accept veg_only as true, null or absent', () => {
+    for (const value of [true, null, undefined]) {
+      expect(searchRestaurantsInput.safeParse({ veg_only: value }).success).toBe(true);
+      expect(getMenuInput.safeParse({ restaurant_id: 'R001', veg_only: value }).success).toBe(true);
+    }
+  });
+});
