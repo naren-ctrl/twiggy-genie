@@ -28,14 +28,14 @@ curl -X POST https://twiggy-genie.vercel.app/api/eval/token \
 ```
 
 ```json
-{ "token": "tg_...", "user_id": "...", "profile": { ... } }
+{ "token": "twg_...", "user_id": "...", "profile": { ... } }
 ```
 
 Each call creates a fresh user with an empty cart and no history. Use the
 token as the bearer on `/mcp`:
 
 ```
-Authorization: Bearer tg_...
+Authorization: Bearer twg_...
 ```
 
 **Connect from MCP Inspector**

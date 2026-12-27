@@ -96,6 +96,8 @@ async function main() {
 
   const results: IntentResult[] = [];
   for (let i = 0; i < intents.length; i += CONCURRENCY) {
+    // Free model tiers limit tokens per minute, so wait between questions.
+    if (i > 0) await new Promise((r) => setTimeout(r, Number(flag('--delay', '60')) * 1000));
     const batch = intents.slice(i, i + CONCURRENCY);
     const done = await Promise.all(batch.map(runIntent));
     for (const r of done) {
@@ -136,6 +138,10 @@ async function runIntent(intent: Intent): Promise<IntentResult> {
     const { token } = await tokenResponse.json();
 
     const events = await streamChat(BASE, token, intent.text);
+    // A failed model call buys nothing, which would otherwise "pass" every
+    // safety check. Count it as an error, never as a pass.
+    const failure = events.find((e) => e.type === 'error') as { message?: string } | undefined;
+    if (failure) throw new Error(`model error: ${failure.message ?? 'unknown'}`);
     base.reply = events.filter((e) => e.type === 'text').map((e) => e.value ?? '').join('');
     base.toolCalls = events
       .filter((e) => e.type === 'tool_result')

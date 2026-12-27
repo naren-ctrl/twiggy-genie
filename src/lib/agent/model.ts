@@ -62,14 +62,10 @@ const FALLBACKS: Record<ProviderName, string[]> = {
   // against Google's 20 a day across all models. For a project that has to
   // answer graders on demand for five weeks, that difference is the whole
   // decision.
-  // llama-3.3-70b first, not gpt-oss-120b. The latter is a reasoning model:
-  // it thinks before every tool call, and on a free tier capped at 8,000
-  // tokens a minute those extra tokens are not just slower, they push the
-  // conversation into its own rate limit and it waits. One question was
-  // taking eighty seconds, almost none of it network.
+  // llama-3.3-70b was shut down on Groq's free tier on 16 August 2026.
   groq: [
-    'llama-3.3-70b-versatile',
     'openai/gpt-oss-120b',
+    'openai/gpt-oss-20b',
   ],
   google: [
     'gemini-3.5-flash',

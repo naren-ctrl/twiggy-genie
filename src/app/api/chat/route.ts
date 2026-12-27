@@ -316,7 +316,7 @@ function isCapacityProblem(error: unknown): boolean {
     return true;
   }
   const text = `${deepestMessage(error)} ${(error as { message?: string })?.message ?? ''}`.toLowerCase();
-  return /high demand|overloaded|unavailable|try again later|no longer available|not found|capacity|exhausted/
+  return /high demand|overloaded|unavailable|try again later|no longer available|no longer supported|decommissioned|does not exist|not found|capacity|exhausted/
     .test(text);
 }
 
@@ -333,7 +333,7 @@ function quotaMessage(): string {
       + 'LLM_PROVIDER="groq" (free at console.groq.com, no card), or wait for the reset.';
   }
   if (provider === 'groq') {
-    return 'The Groq free tier limit for today has been reached. It resets in 24 hours.';
+    return 'The Groq free tier limit was reached. Wait one minute and try again. If it still fails, the daily limit is used up.';
   }
   return 'This API key has no credit left. Top it up at console.anthropic.com.';
 }
