@@ -261,7 +261,7 @@ this fix and have not been re-run.
 debugging and documents. Inside the product, Genie runs on Groq
 (gpt-oss models).
 
-**What I did.** Chose the stack and services (Next.js, Neon, Vercel, Groq),
+**What I did.** Picked the stack from Claude's suggestions (Next.js, Neon, Vercel, Groq),
 set up the accounts, ran every command, deployed, tested the live app by hand
 and sent back logs, screenshots and screen recordings of what was wrong.
 
