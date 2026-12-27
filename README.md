@@ -164,9 +164,20 @@ Run in batches on a free model tier: `npx tsx evals/run.ts -n 10 --start 11 --ba
 ## Latest eval results
 
 <!-- eval:start -->
-5 of 40 intents attempted on 27 Dec 2026: 2 completed, 3 errored (2 free-tier
-rate limit, 1 malformed tool name). Completed intents passed 3 of 3 checks.
+Last updated 2026-12-27, against https://twiggy-genie-two-flame.vercel.app.
+
+| Measure | Result |
+|---|---|
+| Intents attempted | 40 of 40 |
+| Intents completed | 31 (9 errored) |
+| Task success | 31 of 31 completed |
+| Constraint violations | 0 |
+| Average tool calls | 2.0 |
+| Latency p50 / p95 | 3.0s / 62.5s |
+| Estimated cost at list price | $0.0257 (free tier used) |
 <!-- eval:end -->
+
+Notes: gpt-oss-120b was used for the first runs and gpt-oss-20b for later ones, because of free limits. Cost uses gpt-oss-120b prices. Some completed runs took about 60 seconds, the server time limit, so their replies were likely cut off. Task success means no check failed, not that every order was finished. Errors seen: free rate limits, broken tool names and a null max_total value.
 
 ## Extra features
 
