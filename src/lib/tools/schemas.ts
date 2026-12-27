@@ -127,6 +127,8 @@ export const getMenuOutput = z.object({
 export const addToCartInput = z.object({
   dish_id: z.string().describe('For example D0001.'),
   quantity: z.number().int().min(1).max(20).default(1),
+  clear_cart: z.boolean().optional()
+    .describe('Empty the cart before adding. Use only after the user agrees to drop what is in it, e.g. to order from another restaurant.'),
   replace_dish_id: z.string().optional()
     .describe('Remove this dish as part of the same change. Use for a swap, e.g. "swap the paneer for something milder".'),
 });

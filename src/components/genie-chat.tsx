@@ -107,6 +107,11 @@ export function GenieChat({ profile, suggestions, model }: {
   // flight rather than an empty panel.
   useEffect(() => { void refreshCart(); void refreshOrder(); }, [refreshCart, refreshOrder]);
 
+  async function emptyCart() {
+    await fetch('/api/cart', { method: 'DELETE' }).catch(() => {});
+    await refreshCart();
+  }
+
   function patchLast(update: (turn: Turn) => Turn) {
     setTurns((all) => {
       if (all.length === 0) return all;
@@ -246,7 +251,7 @@ export function GenieChat({ profile, suggestions, model }: {
         dietMark={dietMark}
         model={model}
         canReset={turns.length > 0 && !busy}
-        onNewChat={() => { setTurns([]); setInput(''); void refreshCart(); }}
+        onNewChat={() => { setTurns([]); setInput(''); void emptyCart(); }}
       />
 
       <div className="mx-auto grid min-h-0 w-full max-w-[1180px] flex-1 gap-6 px-6 py-6 lg:grid-cols-[minmax(0,1fr)_300px]">
@@ -364,6 +369,7 @@ export function GenieChat({ profile, suggestions, model }: {
           cart={cart}
           order={order}
           onOrderChange={setOrder}
+          onEmptyCart={() => void emptyCart()}
           profile={profile}
           dietMark={dietMark}
         />
@@ -741,10 +747,11 @@ function readableArgs(args: Record<string, unknown>): string {
  * panel states the safety contract from the first second and the user can see
  * it is wrong before they order rather than after.
  */
-function DocketPanel({ cart, order, onOrderChange, profile, dietMark }: {
+function DocketPanel({ cart, order, onOrderChange, onEmptyCart, profile, dietMark }: {
   cart: Cart | null;
   order: LiveOrder | null;
   onOrderChange: (order: LiveOrder | null) => void;
+  onEmptyCart: () => void;
   profile: Profile; dietMark: MarkKind;
 }) {
   const empty = !cart || cart.items.length === 0;
@@ -778,11 +785,16 @@ function DocketPanel({ cart, order, onOrderChange, profile, dietMark }: {
         </div>
       </div>
 
-      {order ? (
+      {order && (live || empty) ? (
         <OrderTrack order={order} onChange={onOrderChange} />
       ) : (
         <div className="rounded-lg border border-rule bg-card px-4 py-3.5 shadow-[0_1px_2px_rgba(21,32,26,0.05)]">
           <h2 className="font-mono text-[11px] tracking-wide text-ink-3">YOUR ORDER</h2>
+          {!empty && (
+            <button onClick={onEmptyCart} className="mt-1 text-[12px] text-alert underline">
+              Empty cart
+            </button>
+          )}
 
           {empty ? (
             <p className="mt-2.5 text-[13px] leading-relaxed text-ink-3">

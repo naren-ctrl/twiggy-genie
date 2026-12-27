@@ -207,14 +207,22 @@ export async function addToCart(
 
     // One order, one kitchen. Switching restaurants empties the cart rather
     // than silently mixing, and we say so instead of doing it quietly.
-    const switching = cart.restaurantId !== null && cart.restaurantId !== dish.restaurantId;
+    // Swapping out the only dish leaves nothing to mix, so that is allowed too.
+    const kept = input.clear_cart
+      ? []
+      : cart.lines.filter((l) => l.dishId !== input.replace_dish_id);
+    const switching = kept.some((l) => l.restaurantId !== dish.restaurantId);
     if (switching) {
       return fail(
         'DIFFERENT_RESTAURANT',
         `Your cart already has items from ${cart.restaurantName}. One order can only come from one restaurant. `
-        + `Clear the cart first if you want to order from ${restaurant.name} instead.`,
+        + `To order from ${restaurant.name} instead, ask the customer first, then add with clear_cart set to true.`,
         { current_restaurant: cart.restaurantName, requested_restaurant: restaurant.name },
       );
+    }
+
+    if (input.clear_cart) {
+      await db.delete(cartItems).where(eq(cartItems.cartId, cart.cartId));
     }
 
     if (input.replace_dish_id) {

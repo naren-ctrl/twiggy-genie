@@ -115,6 +115,8 @@ export async function POST(request: Request) {
        */
       const candidates = modelCandidates();
       let emitted = false;
+      let replied = false;
+      let lastRefusal = '';
 
       // One line per turn saying who is actually being called. Two evenings
       // were lost to a provider setting that was being obeyed and was wrong;
@@ -151,6 +153,7 @@ export async function POST(request: Request) {
             switch (part.type) {
               case 'text-delta':
                 emitted = true;
+                replied = true;
                 send({ type: 'text', value: (part as { text: string }).text });
                 break;
 
@@ -167,6 +170,7 @@ export async function POST(request: Request) {
                 const output = (part as { output?: unknown }).output as
                   | { ok?: boolean; error_code?: string; message?: string }
                   | undefined;
+                if (output?.ok === false) lastRefusal = output.message ?? '';
                 send({
                   type: 'tool_result',
                   tool: (part as { toolName: string }).toolName,
@@ -191,6 +195,16 @@ export async function POST(request: Request) {
               case 'error':
                 throw (part as { error?: unknown }).error ?? new Error('model stream error');
             }
+          }
+
+          // Never leave the customer with silence after the tool steps.
+          if (!replied) {
+            send({
+              type: 'text',
+              value: lastRefusal
+                ? 'I could not add that. See the reason above, then tell me what to do.'
+                : 'I did not finish that one. Please send it again.',
+            });
           }
 
           const usage = await result.usage;
