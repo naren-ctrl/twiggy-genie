@@ -147,6 +147,7 @@ export const viewCartOutput = z.object({
   /** Re-checked live, because a restaurant can close while a cart sits there. */
   violations: z.array(Violation),
   ready_to_order: z.boolean(),
+  note: z.string().optional(),
 });
 
 /* -------------------------------------------------------- 5. preview_order */
@@ -171,6 +172,7 @@ export const previewOrderOutput = z.object({
   violations: z.array(Violation),
   requires_user_confirmation: z.boolean()
     .describe('True when the user must say yes to the amount before this can be placed.'),
+  note: z.string().optional(),
 });
 
 /* ---------------------------------------------------------- 6. place_order */

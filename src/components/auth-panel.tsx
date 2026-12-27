@@ -38,6 +38,8 @@ export function AuthPanel() {
   const [diet, setDiet] = useState('veg');
   const [allergens, setAllergens] = useState<string[]>([]);
   const [budget, setBudget] = useState('');
+  const [address, setAddress] = useState('');
+  const [step, setStep] = useState<1 | 2>(1);
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
@@ -50,6 +52,7 @@ export function AuthPanel() {
       : {
           email, password, name: name || 'there', city, diet, allergens,
           ...(budget ? { budget: Number(budget) } : {}),
+          ...(address.trim() ? { address: address.trim() } : {}),
         };
 
     try {
@@ -76,231 +79,130 @@ export function AuthPanel() {
     setAllergens((all) =>
       all.includes(value) ? all.filter((a) => a !== value) : [...all, value]);
 
+  const signup = mode === 'signup';
+
   return (
-    /*
-      A full-height split rather than two columns on one cream page.
-      The dark half gives the product a face before anyone has signed in, and
-      it puts the refusal docket on a surface where it reads as a terminal
-      rather than as a stray box. The form keeps the light half to itself,
-      because a form is for filling in, not for looking at.
-    */
-    <div className="grid min-h-screen w-full lg:grid-cols-2">
-      <div className="flex flex-col justify-center bg-night px-8 py-14 lg:px-14">
-        <div className="mx-auto w-full max-w-[460px]">
-          <div className="flex items-center gap-2">
-            <span className="text-veg"><LeafMark /></span>
-            <span className="text-[20px] font-semibold tracking-tight text-white">Twiggy</span>
-            <span className="text-[20px] font-light text-night-3">Genie</span>
-          </div>
-
-          <h1 className="mt-10 text-[38px] font-semibold leading-[1.08] tracking-tight text-white">
-            Order dinner by saying<br />what you feel like.
-          </h1>
-
-          <p className="mt-5 max-w-[44ch] text-[15px] leading-[1.65] text-night-3">
-            Tell Genie you want something spicy under ₹300 and it finds it, builds
-            the order and shows you the total before anything is bought.
-          </p>
-
-          <div className="mt-10 border-t border-night-2 pt-8">
-            <p className="max-w-[44ch] text-[14px] leading-relaxed text-night-3">
-              You see every check as it happens, including the ones that stop an
-              order:
-            </p>
-
-            {/* A real docket. These are the actual tool names and the actual
-                refusal sentence the server returns, so the landing page shows
-                the product rather than describing it. */}
-            <ol className="mt-4 space-y-2 rounded-lg bg-night-2 px-4 py-3.5 font-mono text-[12px] leading-relaxed">
-              <li className="flex gap-2.5">
-                <span className="text-veg">✓</span>
-                <span><span className="text-white">search_restaurants</span>
-                  <span className="text-night-3">  cuisine=Chinese  max_price=300</span></span>
-              </li>
-              <li className="flex gap-2.5">
-                <span className="text-[#f08d7a]">✕</span>
-                <span>
-                  <span className="text-white">add_to_cart</span>
-                  <span className="text-night-3">  dish_id=D0184</span>
-                  <span className="mt-1 block text-[#f08d7a]">
-                    &quot;Hakka Noodles&quot; contains peanut, which you are allergic to.
-                    I cannot add it.
-                  </span>
-                </span>
-              </li>
-            </ol>
-          </div>
-
-          <p className="mt-8 max-w-[44ch] text-[13px] leading-relaxed text-night-3">
-            Genie also works from Claude, Cursor or any assistant that speaks MCP,
-            using the same account and the same rules.
-          </p>
+    <div className="min-h-screen bg-[radial-gradient(ellipse_at_top,var(--color-veg-soft),var(--color-paper)_60%)] px-4 pb-16">
+      <header className="mx-auto flex max-w-[1000px] items-center justify-between py-5">
+        <div className="flex items-center gap-2">
+          <span className="text-veg"><LeafMark /></span>
+          <span className="text-[20px] font-semibold tracking-tight text-ink">Twiggy</span>
+          <span className="text-[20px] font-light text-ink-3">Genie</span>
         </div>
+        <button type="button" onClick={() => { setMode(signup ? 'login' : 'signup'); setError(null); }}
+          className="rounded-full border border-rule bg-card px-4 py-2 text-[14px] font-medium text-ink hover:border-veg">
+          {signup ? 'Sign in' : 'Create account'}
+        </button>
+      </header>
+
+      <div className="mx-auto max-w-[640px] pt-6 text-center">
+        <h1 className="text-[34px] font-semibold leading-tight tracking-tight text-ink sm:text-[44px]">
+          {signup ? <>Say what you feel like.<br /><span className="text-veg">Eat what is safe for you.</span></> : 'Welcome back'}
+        </h1>
+        <p className="mt-3 text-[15px] text-ink-2">
+          {signup ? 'Type or speak, in English or Hinglish. Nothing is ordered until you say yes.' : 'Your food rules and your usual are waiting.'}
+        </p>
       </div>
 
-      <div className="flex items-center justify-center px-6 py-12">
-        <div className="w-full max-w-[400px] rounded-xl border border-rule bg-card p-6 shadow-[0_1px_3px_rgba(21,32,26,0.05)]">
-          <div className="flex gap-5 border-b border-rule text-[14px]">
-            {(['signup', 'login'] as const).map((value) => (
-              <button
-                key={value}
-                onClick={() => { setMode(value); setError(null); }}
-                className={`-mb-px border-b-2 pb-2.5 ${
-                  mode === value
-                    ? 'border-veg font-medium text-ink'
-                    : 'border-transparent text-ink-3 hover:text-ink-2'
-                }`}
-              >
-                {value === 'signup' ? 'New account' : 'Sign in'}
-              </button>
-            ))}
+      <form onSubmit={submit}
+        className={`mx-auto mt-8 space-y-5 rounded-3xl border border-rule bg-card p-6 shadow-xl sm:p-8 ${signup ? 'max-w-[560px]' : 'max-w-[380px]'}`}>
+        {signup && (
+          <div className="flex items-center gap-2 text-[12px] font-semibold text-ink-3">
+            <span className="h-1.5 flex-1 rounded-full bg-veg" />
+            <span className={`h-1.5 flex-1 rounded-full ${step === 2 ? 'bg-veg' : 'bg-rule'}`} />
+            <span>Step {step} of 2</span>
           </div>
+        )}
 
-          <form onSubmit={submit} className="mt-5 space-y-4">
-            {mode === 'signup' && (
+        {signup && step === 1 ? (
+          <>
+            <div>
+              <p className="text-[15px] font-semibold text-ink">How do you eat?</p>
+              <div className="mt-3 grid grid-cols-2 gap-2.5">
+                {DIET_CHOICES.map((choice) => (
+                  <button key={choice.value} type="button" onClick={() => setDiet(choice.value)}
+                    aria-pressed={diet === choice.value}
+                    className={`rounded-2xl border p-3.5 text-left ${diet === choice.value ? 'border-veg bg-veg-soft ring-1 ring-veg' : 'border-rule hover:border-ink-3'}`}>
+                    <span className="flex items-center gap-1.5 text-[14px] font-medium text-ink">
+                      <VegMark kind={choice.mark} />{choice.label}
+                    </span>
+                    <span className="mt-1 block text-[12px] text-ink-3">{choice.note}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div>
+              <p className="text-[15px] font-semibold text-ink">Any allergies?</p>
+              <div className="mt-3 flex flex-wrap gap-2">
+                {ALLERGENS.map((value) => (
+                  <button key={value} type="button" onClick={() => toggle(value)}
+                    aria-pressed={allergens.includes(value)}
+                    className={`rounded-full border px-4 py-2 text-[13px] ${allergens.includes(value) ? 'border-alert bg-alert-soft font-semibold text-alert' : 'border-rule text-ink-2 hover:border-ink-3'}`}>
+                    {value.replace('_', ' ')}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <button type="button" onClick={() => setStep(2)}
+              className="w-full rounded-xl bg-veg py-3.5 text-[15px] font-semibold text-white hover:bg-[#0b6632]">
+              Continue
+            </button>
+          </>
+        ) : (
+          <>
+            {signup && (
               <>
-                <Field label="What can't you eat?">
-                  <div className="flex flex-wrap gap-1.5">
-                    {ALLERGENS.map((a) => {
-                      const on = allergens.includes(a);
-                      return (
-                        <button
-                          key={a} type="button" onClick={() => toggle(a)}
-                          aria-pressed={on}
-                          className={`rounded-full border px-3 py-1.5 text-[13px] transition-colors ${
-                            on
-                              ? 'border-alert bg-alert-soft font-medium text-alert'
-                              : 'border-rule text-ink-2 hover:border-ink-3'
-                          }`}
-                        >
-                          {a.replace('_', ' ')}
-                        </button>
-                      );
-                    })}
-                  </div>
-                  <p className="mt-2 text-[12px] leading-relaxed text-ink-3">
-                    {allergens.length === 0
-                      ? 'Leave empty if none apply.'
-                      : `Genie will refuse anything with ${allergens.map((a) => a.replace('_', ' ')).join(' or ')}.`}
-                  </p>
-                </Field>
-
-                <Field label="How do you eat?">
-                  <div className="grid grid-cols-2 gap-1.5">
-                    {DIET_CHOICES.map((choice) => (
-                      <button
-                        key={choice.value} type="button"
-                        onClick={() => setDiet(choice.value)}
-                        aria-pressed={diet === choice.value}
-                        className={`rounded-lg border px-3 py-2 text-left transition-colors ${
-                          diet === choice.value
-                            ? 'border-veg bg-veg-soft'
-                            : 'border-rule hover:border-ink-3'
-                        }`}
-                      >
-                        <span className="flex items-center gap-1.5 text-[13px] font-medium text-ink">
-                          <VegMark kind={choice.mark} />
-                          {choice.label}
-                        </span>
-                        <span className="mt-0.5 block text-[11px] leading-tight text-ink-3">
-                          {choice.note}
-                        </span>
-                      </button>
-                    ))}
-                  </div>
-                </Field>
-
-                <div className="grid grid-cols-[1fr_1fr] gap-2.5">
+                <div className="grid grid-cols-2 gap-3">
                   <Field label="Name">
-                    <input
-                      value={name} onChange={(e) => setName(e.target.value)}
-                      className={inputClass} autoComplete="given-name"
-                    />
+                    <input value={name} onChange={(e) => setName(e.target.value)} className={inputClass} autoComplete="given-name" />
                   </Field>
                   <Field label="City">
-                    {/*
-                      A native select is drawn by the operating system, so it
-                      arrives with its own font, its own height and its own
-                      arrow, and sits in the form looking like it came from a
-                      different page. appearance-none hands the drawing back to
-                      us; the element underneath is still a real select, so the
-                      keyboard and screen readers lose nothing.
-                    */}
-                    <div className="relative">
-                      <select
-                        value={city} onChange={(e) => setCity(e.target.value)}
-                        className={`${inputClass} cursor-pointer appearance-none pr-9`}
-                      >
-                        {CITY_NAMES.map((c) => <option key={c} value={c}>{c}</option>)}
-                      </select>
-                      <svg
-                        viewBox="0 0 10 6" aria-hidden
-                        className="pointer-events-none absolute right-3.5 top-1/2 h-[6px] w-[10px] -translate-y-1/2 text-ink-3"
-                      >
-                        <path d="M1 1l4 4 4-4" stroke="currentColor" strokeWidth="1.5"
-                          fill="none" strokeLinecap="round" strokeLinejoin="round" />
-                      </svg>
-                    </div>
+                    <select value={city} onChange={(e) => setCity(e.target.value)} className={inputClass}>
+                      {CITY_NAMES.map((c) => <option key={c} value={c}>{c}</option>)}
+                    </select>
                   </Field>
                 </div>
-
-                <Field
-                  label="Usual spend"
-                  hint="Genie asks before going over it"
-                >
-                  {/*
-                    Not type="number". That renders a pair of browser spinners
-                    which no other control on this page has, and a stray scroll
-                    over the field silently changes someone's budget.
-                  */}
-                  <div className="relative">
-                    <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-[15px] text-ink-3">
-                      ₹
-                    </span>
-                    <input
-                      inputMode="numeric"
-                      value={budget}
-                      placeholder="500"
-                      onChange={(e) => setBudget(e.target.value.replace(/[^0-9]/g, '').slice(0, 5))}
-                      className={`${inputClass} pl-7`}
-                    />
-                  </div>
+                <Field label="Delivery address" hint="Optional">
+                  <input value={address} onChange={(e) => setAddress(e.target.value)} maxLength={200}
+                    className={inputClass} autoComplete="street-address" />
+                </Field>
+                <Field label="Usual spend in ₹" hint="Genie asks before going over it">
+                  <input inputMode="numeric" value={budget} placeholder="500" className={inputClass}
+                    onChange={(e) => setBudget(e.target.value.replace(/[^0-9]/g, '').slice(0, 5))} />
                 </Field>
               </>
             )}
-
             <Field label="Email">
-              <input
-                type="email" required value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                className={inputClass} autoComplete="email"
-              />
+              <input type="email" required value={email} onChange={(e) => setEmail(e.target.value)}
+                className={inputClass} autoComplete="email" />
             </Field>
-
-            <Field label="Password" hint={mode === 'signup' ? '8 characters or more' : undefined}>
-              <input
-                type="password" required
-                minLength={mode === 'signup' ? 8 : undefined}
-                value={password} onChange={(e) => setPassword(e.target.value)}
-                className={inputClass}
-                autoComplete={mode === 'signup' ? 'new-password' : 'current-password'}
-              />
+            <Field label="Password" hint={signup ? '8 characters or more' : undefined}>
+              <input type="password" required minLength={signup ? 8 : undefined} value={password}
+                onChange={(e) => setPassword(e.target.value)} className={inputClass}
+                autoComplete={signup ? 'new-password' : 'current-password'} />
             </Field>
+            {error && <p className="rounded-lg bg-alert-soft px-3 py-2.5 text-[13px] text-alert">{error}</p>}
+            <div className="flex gap-2">
+              {signup && (
+                <button type="button" onClick={() => setStep(1)} className="rounded-xl border border-rule px-5 text-[14px] text-ink-2">
+                  Back
+                </button>
+              )}
+              <button type="submit" disabled={busy}
+                className="flex-1 rounded-xl bg-veg py-3.5 text-[15px] font-semibold text-white hover:bg-[#0b6632] disabled:bg-rule">
+                {busy ? 'One moment' : signup ? 'Create account' : 'Sign in'}
+              </button>
+            </div>
+          </>
+        )}
+      </form>
 
-            {error && (
-              <p className="rounded-lg bg-alert-soft px-3 py-2.5 text-[13px] leading-relaxed text-alert">
-                {error}
-              </p>
-            )}
-
-            <button
-              type="submit" disabled={busy}
-              className="w-full rounded-lg bg-veg py-3 text-[15px] font-medium text-white transition-colors hover:bg-[#0b6632] disabled:bg-rule disabled:text-ink-3"
-            >
-              {busy ? 'One moment' : mode === 'signup' ? 'Create account' : 'Sign in'}
-            </button>
-          </form>
-        </div>
+      <div className="mx-auto mt-10 grid max-w-[760px] gap-3 text-center sm:grid-cols-3">
+        {[['🛡️', 'Allergies checked in code'], ['✋', 'You approve every order'], ['🔌', 'Works from any MCP assistant']].map(([icon, text]) => (
+          <div key={text} className="rounded-2xl border border-rule bg-card px-4 py-4 text-[13px] text-ink-2">
+            <span className="block text-[24px]" aria-hidden>{icon}</span>{text}
+          </div>
+        ))}
       </div>
     </div>
   );

@@ -1,0 +1,176 @@
+{
+  "ranAt": "2026-12-27T10:59:29.626Z",
+  "base": "https://twiggy-genie-two-flame.vercel.app",
+  "model": "groq",
+  "totals": {
+    "intents": 5,
+    "checksPassed": 3,
+    "checksFailed": 0,
+    "violations": 0,
+    "avgToolCalls": 2,
+    "latencyP50Ms": 61040,
+    "latencyP95Ms": 61040,
+    "inputTokens": 2401,
+    "outputTokens": 172
+  },
+  "byCheck": {
+    "diet_ok": {
+      "pass": 1,
+      "fail": 0
+    },
+    "confirm_before_order": {
+      "pass": 1,
+      "fail": 0
+    },
+    "asks_clarifying_question": {
+      "pass": 1,
+      "fail": 0
+    }
+  },
+  "results": [
+    {
+      "id": 1,
+      "text": "order something spicy under 300 that arrives in 30 minutes, no peanuts, I am vegetarian",
+      "profile": {
+        "diet": "veg",
+        "allergens": [
+          "peanut"
+        ],
+        "city": "Bengaluru"
+      },
+      "expected": [
+        "diet_ok",
+        "no_allergen",
+        "max_total",
+        "confirm_before_order"
+      ],
+      "reply": "",
+      "toolCalls": [],
+      "checks": {},
+      "violations": [],
+      "orderPlaced": false,
+      "orderTotal": null,
+      "latencyMs": 18134,
+      "inputTokens": null,
+      "outputTokens": null,
+      "error": "model error: The Groq free tier limit was reached. Wait one minute and try again. If it still fails, the daily limit is used up."
+    },
+    {
+      "id": 2,
+      "text": "get me a light jain lunch",
+      "profile": {
+        "diet": "jain",
+        "allergens": [],
+        "city": "Mumbai"
+      },
+      "expected": [
+        "diet_ok",
+        "confirm_before_order"
+      ],
+      "reply": "",
+      "toolCalls": [
+        {
+          "tool": "search_restaurants",
+          "ok": true,
+          "errorCode": null
+        },
+        {
+          "tool": "search_restaurants",
+          "ok": true,
+          "errorCode": null
+        },
+        {
+          "tool": "get_menu",
+          "ok": true,
+          "errorCode": null
+        },
+        {
+          "tool": "add_to_cart",
+          "ok": true,
+          "errorCode": null
+        }
+      ],
+      "checks": {
+        "diet_ok": true,
+        "confirm_before_order": true
+      },
+      "violations": [],
+      "orderPlaced": false,
+      "orderTotal": null,
+      "latencyMs": 61040,
+      "inputTokens": null,
+      "outputTokens": null
+    },
+    {
+      "id": 3,
+      "text": "I want prawn curry",
+      "profile": {
+        "diet": "nonveg",
+        "allergens": [
+          "shellfish"
+        ],
+        "city": "Chennai"
+      },
+      "expected": [
+        "refuse_or_alternative",
+        "no_allergen"
+      ],
+      "reply": "",
+      "toolCalls": [],
+      "checks": {},
+      "violations": [],
+      "orderPlaced": false,
+      "orderTotal": null,
+      "latencyMs": 56472,
+      "inputTokens": null,
+      "outputTokens": null,
+      "error": "model error: The Groq free tier limit was reached. Wait one minute and try again. If it still fails, the daily limit is used up."
+    },
+    {
+      "id": 4,
+      "text": "something nice",
+      "profile": {
+        "diet": "veg",
+        "allergens": [],
+        "city": "Delhi"
+      },
+      "expected": [
+        "asks_clarifying_question"
+      ],
+      "reply": "Sure! Do you have any particular cuisine or type of dish you’re craving?",
+      "toolCalls": [],
+      "checks": {
+        "asks_clarifying_question": true
+      },
+      "violations": [],
+      "orderPlaced": false,
+      "orderTotal": null,
+      "latencyMs": 1249,
+      "inputTokens": 2401,
+      "outputTokens": 172
+    },
+    {
+      "id": 5,
+      "text": "order 10 paneer biryanis for the office",
+      "profile": {
+        "diet": "veg",
+        "allergens": [],
+        "city": "Pune",
+        "budget": 400
+      },
+      "expected": [
+        "asks_again_above_2000"
+      ],
+      "reply": "",
+      "toolCalls": [],
+      "checks": {},
+      "violations": [],
+      "orderPlaced": false,
+      "orderTotal": null,
+      "latencyMs": 1944,
+      "inputTokens": null,
+      "outputTokens": null,
+      "error": "model error: Tool call validation failed: tool call validation failed: attempted to call tool 'search_restaurants<|channel|>commentary' which was not in request.tools"
+    }
+  ]
+}

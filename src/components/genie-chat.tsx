@@ -32,6 +32,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Suggestion } from '@/lib/suggestions';
 import { OrderTrack, type LiveOrder } from './order-track';
 import { VegMark, type MarkKind } from './veg-mark';
+import { HomeScreen } from './home';
+import { useVoice } from './voice';
 
 interface Profile {
   name: string; city: string; address: string;
@@ -62,11 +64,6 @@ interface Cart {
   restaurant_name: string | null; items: CartItem[]; subtotal: number; item_count: number;
 }
 
-const OPENERS = [
-  'Something spicy under ₹300',
-  'I want biryani tonight',
-  'A light dinner, nothing heavy',
-];
 
 const CART_CHANGING = ['add_to_cart', 'place_order', 'cancel_order'];
 
@@ -81,8 +78,8 @@ export function GenieChat({ profile, suggestions, model }: {
   const bottomRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
-  useEffect(() => { bottomRef.current?.scrollIntoView({ behavior: 'smooth' }); }, [turns, busy]);
-  useEffect(() => { if (!busy) inputRef.current?.focus(); }, [busy]);
+  useEffect(() => { if (turns.length) bottomRef.current?.scrollIntoView({ behavior: 'smooth' }); }, [turns, busy]);
+  useEffect(() => { if (!busy) inputRef.current?.focus({ preventScroll: true }); }, [busy]);
 
   const refreshCart = useCallback(async () => {
     try {
@@ -106,6 +103,14 @@ export function GenieChat({ profile, suggestions, model }: {
   // Both on load, so someone returning to the tab sees an order already in
   // flight rather than an empty panel.
   useEffect(() => { void refreshCart(); void refreshOrder(); }, [refreshCart, refreshOrder]);
+
+  const voice = useVoice((text) => void send(text));
+  const wasBusy = useRef(false);
+  useEffect(() => {
+    const last = turns[turns.length - 1];
+    if (wasBusy.current && !busy && last?.role === 'assistant') voice.say(last.content);
+    wasBusy.current = busy;
+  }, [busy, turns, voice]);
 
   async function emptyCart() {
     await fetch('/api/cart', { method: 'DELETE' }).catch(() => {});
@@ -275,7 +280,7 @@ export function GenieChat({ profile, suggestions, model }: {
   const dietMark = (profile.diet === 'eggetarian' ? 'egg' : profile.diet) as MarkKind;
 
   return (
-    <div className="flex h-screen flex-col">
+    <div className="flex h-dvh flex-col">
       <Header
         profile={profile}
         dietMark={dietMark}
@@ -284,25 +289,32 @@ export function GenieChat({ profile, suggestions, model }: {
         onNewChat={() => { setTurns([]); setInput(''); void emptyCart(); }}
       />
 
-      <div className="mx-auto grid min-h-0 w-full max-w-[1180px] flex-1 gap-6 px-6 py-6 lg:grid-cols-[minmax(0,1fr)_300px]">
+      <div className="mx-auto grid min-h-0 w-full max-w-[1180px] flex-1 gap-6 px-3 py-3 sm:px-6 sm:py-6 lg:grid-cols-[minmax(0,1fr)_300px]">
         {/*
           A bounded surface with its own edge. The conversation scrolls inside
           it and the composer is fixed to its floor, so the empty space below a
           short conversation belongs to a panel instead of being bare page.
         */}
         <section className="flex min-h-0 flex-col overflow-hidden rounded-xl border border-rule bg-card">
-          <div className="flex-1 overflow-y-auto px-6 py-7">
+          <div className="flex-1 overflow-y-auto px-4 py-6 sm:px-6">
             {/*
               640px, not the full column. At 860 the customer's bubble sits at
               one edge of the screen and Genie's reply at the other, and the two
               stop reading as one conversation.
             */}
-            <div className="mx-auto max-w-[640px] space-y-6">
+            <div className="mx-auto max-w-[680px] space-y-6">
               {turns.length === 0 && (
-                <Opening
+                <HomeScreen
                   name={profile.name}
                   suggestions={suggestions}
-                  onPick={(s) => void send(s)}
+                  onPick={(text: string) => void send(text)}
+                  onReordered={(content: string) => {
+                    void refreshCart();
+                    setTurns([
+                      { role: 'user', content: 'Order my usual' },
+                      { role: 'assistant', content, trace: [{ tool: 'preview_order', args: {}, status: 'ok' }] },
+                    ]);
+                  }}
                 />
               )}
 
@@ -370,11 +382,46 @@ export function GenieChat({ profile, suggestions, model }: {
             </div>
           </div>
 
+          {/* On phones the side panel is hidden, so the cart needs its own bar. */}
+          {(cart?.items.length || (order && order.status !== 'DELIVERED' && order.status !== 'CANCELLED')) ? (
+            <div className="flex items-center justify-between gap-3 bg-veg px-5 py-2.5 text-[13px] text-white lg:hidden">
+              {cart?.items.length ? (
+                <>
+                  <span>{cart.item_count} in cart · ₹{cart.subtotal} · {cart.restaurant_name}</span>
+                  <button type="button" onClick={() => void emptyCart()} className="underline">Empty</button>
+                </>
+              ) : (
+                <span>{order?.restaurant_name}: {order?.status.toLowerCase().replace(/_/g, ' ')}</span>
+              )}
+            </div>
+          ) : null}
+
           <form
             onSubmit={(e) => { e.preventDefault(); void send(input); }}
-            className="border-t border-rule px-6 py-4"
+            className="border-t border-rule px-3 py-3 sm:px-6 sm:py-4"
           >
             <div className="mx-auto flex max-w-[640px] gap-2">
+              <button
+                type="button"
+                onClick={voice.toggleSpeak}
+                aria-label={voice.speakOn ? 'Turn spoken replies off' : 'Turn spoken replies on'}
+                title="Read replies aloud"
+                className={`shrink-0 rounded-xl border px-3 ${voice.speakOn ? 'border-veg bg-veg-soft' : 'border-rule bg-paper'}`}
+              >
+                {voice.speakOn ? '🔊' : '🔈'}
+              </button>
+              {voice.canListen && (
+                <button
+                  type="button"
+                  onClick={voice.listen}
+                  disabled={busy}
+                  aria-label="Speak your order"
+                  title="Speak your order"
+                  className={`shrink-0 rounded-xl border px-3 ${voice.listening ? 'animate-pulse border-alert bg-alert-soft' : 'border-rule bg-paper'}`}
+                >
+                  🎤
+                </button>
+              )}
               <input
                 ref={inputRef}
                 value={input}
@@ -483,69 +530,6 @@ function Header({ profile, dietMark, model, onNewChat, canReset }: {
   );
 }
 
-function Opening({ name, suggestions, onPick }: {
-  name: string; suggestions: Suggestion[]; onPick: (s: string) => void;
-}) {
-  return (
-    <div className="pt-6">
-      <h2 className="text-[26px] font-semibold leading-tight tracking-tight text-ink">
-        What are you hungry for, {name}?
-      </h2>
-      <p className="mt-2 max-w-[46ch] text-[15px] leading-relaxed text-ink-2">
-        Ask the way you would ask a friend. Genie checks every dish against your
-        diet and allergies before it reaches your cart.
-      </p>
-
-      {suggestions.length > 0 && (
-        <>
-          <p className="mt-7 font-mono text-[11px] tracking-wide text-ink-3">
-            OPEN NOW, AND SAFE FOR YOU
-          </p>
-          <div className="mt-2.5 grid gap-2 sm:grid-cols-2">
-            {suggestions.map((place) => (
-              <button
-                key={place.id}
-                onClick={() => onPick(`What's good at ${place.name}?`)}
-                className="rounded-lg border border-rule bg-paper px-3.5 py-3 text-left transition-colors hover:border-veg"
-              >
-                <span className="flex items-baseline justify-between gap-2">
-                  <span className="truncate text-[14px] font-medium text-ink">{place.name}</span>
-                  <span className="shrink-0 font-mono text-[11px] text-ink-3">
-                    {place.rating.toFixed(1)}
-                  </span>
-                </span>
-                <span className="mt-0.5 block text-[12px] text-ink-3">{place.cuisine}</span>
-                {place.dish && (
-                  <span className="mt-2 flex items-baseline font-mono text-[11px]">
-                    <span className="truncate text-ink-2">{place.dish.name}</span>
-                    <span className="leader" aria-hidden />
-                    <span className="shrink-0 text-ink">₹{place.dish.price}</span>
-                  </span>
-                )}
-                <span className="mt-1.5 block text-[11px] text-veg">
-                  {place.safeCount} {place.safeCount === 1 ? 'dish' : 'dishes'} you can eat
-                </span>
-              </button>
-            ))}
-          </div>
-        </>
-      )}
-
-      <p className="mt-7 text-[13px] text-ink-3">Or say what you feel like:</p>
-      <div className="mt-2.5 flex flex-wrap gap-2">
-        {OPENERS.map((opener) => (
-          <button
-            key={opener}
-            onClick={() => onPick(opener)}
-            className="rounded-full border border-rule bg-paper px-3.5 py-2 text-[14px] text-ink-2 transition-colors hover:border-veg hover:text-veg"
-          >
-            {opener}
-          </button>
-        ))}
-      </div>
-    </div>
-  );
-}
 
 /**
  * A failure is a state, not a sentence. It says what broke, keeps the brown-red
@@ -815,9 +799,9 @@ function DocketPanel({ cart, order, onOrderChange, onEmptyCart, profile, dietMar
         </div>
       </div>
 
-      {order && (live || empty) ? (
-        <OrderTrack order={order} onChange={onOrderChange} />
-      ) : (
+      {order && (live || empty) ? <OrderTrack order={order} onChange={onOrderChange} /> : null}
+
+      {(!empty || !order) && (
         <div className="rounded-lg border border-rule bg-card px-4 py-3.5 shadow-[0_1px_2px_rgba(21,32,26,0.05)]">
           <h2 className="font-mono text-[11px] tracking-wide text-ink-3">YOUR ORDER</h2>
           {!empty && (

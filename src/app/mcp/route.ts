@@ -75,7 +75,7 @@ function buildHandler(user: AuthedUser) {
             // The same Zod schemas the agent uses. One definition, so the
             // graders' client and my own chat can never disagree.
             inputSchema: tool.inputSchema as never,
-            outputSchema: undefined,
+            outputSchema: tool.outputSchema as never,
             // Without these, MCP assumes every tool is destructive, so a
             // careful client asks permission even to run a search.
             annotations: {
@@ -92,6 +92,7 @@ function buildHandler(user: AuthedUser) {
             if (result.ok) {
               return {
                 content: [{ type: 'text' as const, text: JSON.stringify(result.data, null, 2) }],
+                structuredContent: result.data as Record<string, unknown>,
               };
             }
 

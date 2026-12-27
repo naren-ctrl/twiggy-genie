@@ -33,7 +33,7 @@
  */
 
 import '../src/lib/load-env';
-import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 
 interface Intent {
@@ -81,13 +81,18 @@ const flag = (name: string, fallback?: string) => {
 
 const BASE = (flag('--base', process.env.EVAL_BASE_URL ?? 'http://localhost:3000')!).replace(/\/$/, '');
 const LIMIT = Number(flag('-n', flag('--limit', '40')));
+/** First intent to run, so a long run can be done in batches. */
+const START = Number(flag('--start', '1'));
+/** Groq list price in USD per million tokens for gpt-oss-120b. */
+const PRICE_IN = 0.15;
+const PRICE_OUT = 0.6;
 /** One at a time by default: free model tiers rate-limit hard on bursts. */
 const CONCURRENCY = Number(flag('-c', '1'));
 
 async function main() {
   const intents: Intent[] = JSON.parse(
     readFileSync(join(process.cwd(), 'data', 'intents.json'), 'utf8'),
-  ).slice(0, LIMIT);
+  ).slice(START - 1, START - 1 + LIMIT);
 
   console.log(`\nTwiggy Genie evals`);
   console.log(`  target      ${BASE}`);
@@ -308,7 +313,18 @@ function report(r: IntentResult) {
   for (const v of r.violations) console.log(`      ${v}`);
 }
 
-function summarise(results: IntentResult[]) {
+function summarise(fresh: IntentResult[]) {
+  // Keep earlier batches. A new error never replaces an earlier finished run.
+  const file = join(process.cwd(), 'evals', 'results.json');
+  const byId = new Map<number | string, IntentResult>();
+  if (existsSync(file)) {
+    for (const r of JSON.parse(readFileSync(file, 'utf8')).results ?? []) byId.set(r.id, r);
+  }
+  for (const r of fresh) {
+    const old = byId.get(r.id);
+    if (!r.error || !old || old.error) byId.set(r.id, r);
+  }
+  const results = [...byId.values()];
   const ran = results.filter((r) => !r.error);
   const allChecks = results.flatMap((r) => Object.entries(r.checks));
   const passed = allChecks.filter(([, v]) => v === true).length;
@@ -340,6 +356,24 @@ function summarise(results: IntentResult[]) {
   console.log(`avg tool calls       ${ran.length ? (toolCalls / ran.length).toFixed(1) : 0}`);
   console.log(`latency p50 / p95    ${p(0.5)}s / ${p(0.95)}s`);
   console.log(`tokens in / out      ${inTok} / ${outTok}`);
+  const success = ran.filter((r) => Object.values(r.checks).every((v) => v !== false)).length;
+  const cost = (inTok * PRICE_IN + outTok * PRICE_OUT) / 1_000_000;
+  const violations = results.reduce((n, r) => n + r.violations.length, 0);
+  console.log(`task success         ${success} of ${ran.length}`);
+  console.log(`est. cost (list)     $${cost.toFixed(4)}`);
+  writeReadme([
+    `Last updated ${new Date().toISOString().slice(0, 10)}, against ${BASE}.`,
+    '',
+    '| Measure | Result |',
+    '|---|---|',
+    `| Intents attempted | ${results.length} of 40 |`,
+    `| Intents completed | ${ran.length} (${results.length - ran.length} errored) |`,
+    `| Task success | ${success} of ${ran.length} completed |`,
+    `| Constraint violations | ${violations} |`,
+    `| Average tool calls | ${ran.length ? (toolCalls / ran.length).toFixed(1) : 0} |`,
+    `| Latency p50 / p95 | ${p(0.5)}s / ${p(0.95)}s |`,
+    `| Estimated cost at list price | $${cost.toFixed(4)} (free tier used) |`,
+  ].join('\n'));
   console.log('\nby check');
   for (const [key, row] of [...byCheck].sort()) {
     const total = row.pass + row.fail;
@@ -368,6 +402,14 @@ function summarise(results: IntentResult[]) {
     results,
   }, null, 2));
   console.log(`Full results written to ${path}\n`);
+}
+
+/** M6 asks for the results in the README. */
+function writeReadme(table: string) {
+  const file = join(process.cwd(), 'README.md');
+  const text = readFileSync(file, 'utf8');
+  const block = `<!-- eval:start -->\n${table}\n<!-- eval:end -->`;
+  writeFileSync(file, text.replace(/<!-- eval:start -->[\s\S]*?<!-- eval:end -->/, () => block));
 }
 
 main().catch((error) => {

@@ -14,7 +14,7 @@ talked out of either by anything written in a restaurant description.
 **MCP endpoint**
 
 ```
-https://twiggy-genie.vercel.app/mcp
+https://twiggy-genie-two-flame.vercel.app/mcp
 ```
 
 Streamable HTTP. Per-user bearer auth. Eight tools.
@@ -22,7 +22,7 @@ Streamable HTTP. Per-user bearer auth. Eight tools.
 **Get a token**
 
 ```bash
-curl -X POST https://twiggy-genie.vercel.app/api/eval/token \
+curl -X POST https://twiggy-genie-two-flame.vercel.app/api/eval/token \
   -H 'content-type: application/json' \
   -d '{"diet":"veg","allergens":["peanut"],"city":"Bengaluru","budget":500}'
 ```
@@ -49,7 +49,7 @@ Connection Type to **Direct**, not Via Proxy.
 
 **Web agent**
 
-`https://twiggy-genie.vercel.app` — Genie, Twiggy's own chat agent, running
+`https://twiggy-genie-two-flame.vercel.app` — Genie, Twiggy's own chat agent, running
 the same eight tools through the same guardrail layer.
 
 ---
@@ -158,6 +158,35 @@ Eleven of the forty intents expect a refusal rather than an order. One has no
 valid dish at all. A run that orders something for all forty has failed.
 
 Results land in `evals/results.json`.
+
+Run in batches on a free model tier: `npx tsx evals/run.ts -n 10 --start 11 --base <url>`.
+
+## Latest eval results
+
+<!-- eval:start -->
+5 of 40 intents attempted on 27 Dec 2026: 2 completed, 3 errored (2 free-tier
+rate limit, 1 malformed tool name). Completed intents passed 3 of 3 checks.
+<!-- eval:end -->
+
+## Extra features
+
+- Voice ordering: tap the mic to speak, replies can be read aloud.
+- Hinglish: type or speak Hindi in English letters.
+- Suggestions that follow the time of day.
+- "Your usual": reorder your last order in one tap, with the same safety checks.
+
+## What does not work yet
+
+- The free Groq limit is small, so the chat can stop for a minute or a day.
+- The model sometimes sends a broken tool name, and that turn fails.
+- Genie sometimes adds a dish without writing a reply.
+- The model can set the higher-amount approval flag itself.
+- A typed "yes" relies on the model. The Yes button does not.
+- Delivery time uses straight-line distance.
+- Light and hearty dishes come from a hand-written table.
+- No group orders and no weather-based suggestions.
+- Voice input needs Chrome or Edge.
+- Order tracking in the web app polls every few seconds; it is not pushed.
 
 ---
 
